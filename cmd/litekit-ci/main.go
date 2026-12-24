@@ -23,8 +23,8 @@ func main() {
 }
 
 func run(args []string) error {
-	if len(args) == 0 {
-		return fmt.Errorf("usage: litekit-ci <version|notes|package|installer|collect> [args]")
+	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" {
+		return fmt.Errorf("usage: litekit-ci <version|notes [version]|build|package|installer|collect> [args]")
 	}
 	root, err := packaging.FindRepoRoot()
 	if err != nil {
@@ -46,18 +46,27 @@ func run(args []string) error {
 
 	switch cmd {
 	case "version":
+		if len(rest) != 0 {
+			return fmt.Errorf("version takes no arguments")
+		}
 		fmt.Println(cfg.Version)
 		return nil
 	case "notes":
-		notes, err := packaging.ReleaseNotes(filepath.Join(root, "CHANGELOG.md"), cfg.Version)
+		ver := cfg.Version
+		if len(rest) == 1 {
+			ver = strings.TrimPrefix(rest[0], "v")
+		} else if len(rest) > 1 {
+			return fmt.Errorf("notes takes at most one version argument")
+		}
+		notes, err := packaging.ReleaseNotes(filepath.Join(root, "CHANGELOG.md"), ver)
 		if err != nil {
 			return err
 		}
 		fmt.Print(notes)
 		return nil
-	case "package":
+	case "package", "build":
 		if len(rest) < 1 {
-			return fmt.Errorf("usage: litekit-ci package <os/arch> [mygo build flags...]")
+			return fmt.Errorf("usage: litekit-ci %s <os/arch> [mygo build flags...]", cmd)
 		}
 		return packageTarget(root, cfg, rest[0], rest[1:])
 	case "installer":
@@ -112,7 +121,13 @@ func packageTarget(root string, cfg packaging.Config, target string, extra []str
 		return err
 	}
 	buildArgs := packaging.MyGoBuildArgs(outDir, target, extra)
-	if err := runCmd(context.Background(), root, withEnv(os.Environ(), map[string]string{"CGO_ENABLED": "0"}), "go", buildArgs...); err != nil {
+	buildEnv := withEnv(os.Environ(), map[string]string{"GOOS": "", "GOARCH": "", "CGO_ENABLED": "0"})
+	if goos == "windows" {
+		if goflags := strings.TrimSpace(os.Getenv("GOFLAGS")); !strings.Contains(goflags, "-gcflags=") {
+			buildEnv = withEnv(buildEnv, map[string]string{"GOFLAGS": strings.TrimSpace(goflags + " -gcflags=all=-l")})
+		}
+	}
+	if err := runCmd(context.Background(), root, buildEnv, "go", buildArgs...); err != nil {
 		return err
 	}
 	if goos == "windows" {
