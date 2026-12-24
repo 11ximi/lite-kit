@@ -492,7 +492,7 @@ func (e *Engine) Uninstall(ctx context.Context, opts Options, progress func(Prog
 		if progress != nil {
 			progress(Progress{Label: entry, Done: int64(i), Total: int64(len(entries)), Fraction: float64(i) / float64(len(entries))})
 		}
-		if err := removePathRetry(dir, entry, 40, 50*time.Millisecond); err != nil && firstErr == nil && !os.IsNotExist(err) {
+		if err := removePathRetry(ctx, dir, entry, 40, 50*time.Millisecond); err != nil && firstErr == nil && !os.IsNotExist(err) {
 			firstErr = err
 		}
 	}
@@ -807,7 +807,7 @@ func removePath(dir, entry string) error {
 	return os.RemoveAll(path)
 }
 
-func removePathRetry(dir, entry string, attempts int, delay time.Duration) error {
+func removePathRetry(ctx context.Context, dir, entry string, attempts int, delay time.Duration) error {
 	var err error
 	for i := 0; i < attempts; i++ {
 		err = removePath(dir, entry)
@@ -815,7 +815,13 @@ func removePathRetry(dir, entry string, attempts int, delay time.Duration) error
 			return nil
 		}
 		if i+1 < attempts {
-			time.Sleep(delay)
+			timer := time.NewTimer(delay)
+			select {
+			case <-ctx.Done():
+				timer.Stop()
+				return ctx.Err()
+			case <-timer.C:
+			}
 		}
 	}
 	return err

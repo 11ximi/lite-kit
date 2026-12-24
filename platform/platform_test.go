@@ -58,3 +58,18 @@ func TestIdleTrimmerDebounceAndClose(t *testing.T) {
 		t.Fatalf("closed trimmer fired again: %d", runs.Load())
 	}
 }
+
+func TestSupportsSystemMaterialFor(t *testing.T) {
+	if !SupportsSystemMaterialFor("darwin", 0) {
+		t.Fatal("macOS should support system material")
+	}
+	if SupportsSystemMaterialFor("linux", 0) {
+		t.Fatal("Linux should not report system material")
+	}
+	if SupportsSystemMaterialFor("windows", 19045) || SupportsSystemMaterialFor("windows", 22000) {
+		t.Fatal("Win10 and Win11 21H2 should not report system material")
+	}
+	if !SupportsSystemMaterialFor("windows", 22621) || !SupportsSystemMaterialFor("windows", 26100) {
+		t.Fatal("Win11 22H2+ should support system material")
+	}
+}

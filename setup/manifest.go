@@ -3,11 +3,12 @@ package setup
 import (
 	"bufio"
 	"bytes"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/11ximi/lite-kit/atomicfile"
 )
 
 // ManifestName is the managed file list written into the install directory.
@@ -73,36 +74,8 @@ func WriteManifest(dir string, entries []string) error {
 		b.WriteString(entry)
 		b.WriteByte('\n')
 	}
-	return writeFileAtomic(filepath.Join(dir, ManifestName), []byte(b.String()), 0o644)
-}
-
-func writeFileAtomic(path string, data []byte, mode os.FileMode) error {
-	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
-	}
-	f, err := os.CreateTemp(dir, ".lite-install-*")
-	if err != nil {
-		return err
-	}
-	tmp := f.Name()
-	defer os.Remove(tmp)
-	if _, err := f.Write(data); err != nil {
-		_ = f.Close()
-		return err
-	}
-	if err := f.Chmod(mode); err != nil && !errors.Is(err, os.ErrPermission) {
-		_ = f.Close()
-		return err
-	}
-	if err := f.Close(); err != nil {
-		return err
-	}
-	if err := os.Rename(tmp, path); err != nil {
-		_ = os.Remove(path)
-		if err2 := os.Rename(tmp, path); err2 != nil {
-			return err2
-		}
-	}
-	return nil
+	return atomicfile.WriteFileWith(filepath.Join(dir, ManifestName), []byte(b.String()), atomicfile.Options{
+		DirPerm:  0o755,
+		FilePerm: 0o644,
+	})
 }
