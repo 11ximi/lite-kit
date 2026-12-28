@@ -11,7 +11,9 @@ import (
 	"github.com/11ximi/lite-kit/atomicfile"
 )
 
-// ManifestName is the managed file list written into the install directory.
+// ManifestName is the release payload file list in the install directory.
+// MyGo's updater removes listed entries that a newer archive lacks, so
+// installer-created files such as Uninstall.exe are not listed.
 const ManifestName = ".mygo-files"
 
 // ParseManifest parses a .mygo-files manifest, rejecting absolute paths and traversal.

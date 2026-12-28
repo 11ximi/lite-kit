@@ -200,6 +200,60 @@ func TestInstallUpgradeAndUninstall(t *testing.T) {
 	}
 }
 
+// The manifest feeds MyGo's updater, which removes listed entries that a newer archive
+// lacks; installer-created files must stay out of it on fresh install and upgrade.
+func TestInstallManifestListsOnlyPayloadEntries(t *testing.T) {
+	root := t.TempDir()
+	src := filepath.Join(root, "payload")
+	dst := filepath.Join(root, "installed")
+	if err := os.MkdirAll(filepath.Join(src, "licenses"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(src, "LiteApp.exe"), []byte("binary"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(src, "licenses", "LICENSE.txt"), []byte("license"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteManifest(src, []string{"LiteApp.exe", "licenses"}); err != nil {
+		t.Fatal(err)
+	}
+	eng := New(Config{
+		AppExeName:     "LiteApp.exe",
+		DisplayName:    "Lite App",
+		InstallDirName: "LiteApp",
+		Identifier:     "io.lite-app.desktop",
+		Version:        "1.0.0",
+	}, &fakeSystem{defaultDir: filepath.Join(root, "default")})
+	install := func() {
+		t.Helper()
+		if err := eng.Install(context.Background(), Options{Mode: ModeInstall, Source: src, Dir: dst}, nil); err != nil {
+			t.Fatalf("Install: %v", err)
+		}
+	}
+	assertManifest := func(when string) {
+		t.Helper()
+		got, err := ReadManifest(dst)
+		if err != nil {
+			t.Fatalf("%s: ReadManifest: %v", when, err)
+		}
+		if !slices.Equal(got, []string{"LiteApp.exe", "licenses"}) {
+			t.Fatalf("%s manifest = %v, want only payload entries", when, got)
+		}
+		if _, err := os.Stat(filepath.Join(dst, DefaultUninstallExeName)); err != nil {
+			t.Fatalf("%s: uninstaller missing: %v", when, err)
+		}
+	}
+	install()
+	assertManifest("fresh install")
+	// Older lite-kit manifests listed the installer's uninstaller and the manifest itself.
+	if err := WriteManifest(dst, []string{"LiteApp.exe", "licenses", DefaultUninstallExeName, ManifestName}); err != nil {
+		t.Fatal(err)
+	}
+	install()
+	assertManifest("upgrade from legacy manifest")
+}
+
 func TestManifestRejectsTraversal(t *testing.T) {
 	for _, bad := range []string{"../evil.exe", "/etc/passwd", `C:\Windows\foo`} {
 		if _, err := ParseManifest([]byte(bad + "\n")); err == nil {

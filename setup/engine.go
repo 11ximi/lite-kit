@@ -309,11 +309,12 @@ func (e *Engine) Install(ctx context.Context, opts Options, progress func(Progre
 	}
 
 	oldEntries, _ := ReadManifest(dir)
-	newSet := make(map[string]bool, len(entries)+1)
+	newSet := make(map[string]bool, len(entries)+2)
 	for _, entry := range entries {
 		newSet[strings.ToLower(entry)] = true
 	}
 	newSet[strings.ToLower(e.Cfg.UninstallExeName)] = true
+	newSet[strings.ToLower(ManifestName)] = true
 
 	for _, old := range oldEntries {
 		if !newSet[strings.ToLower(old)] {
@@ -395,9 +396,10 @@ func (e *Engine) Install(ctx context.Context, opts Options, progress func(Progre
 		}
 	}
 
-	tracked := append([]string{}, entries...)
-	tracked = append(tracked, e.Cfg.UninstallExeName, ManifestName)
-	if err := WriteManifest(dir, tracked); err != nil {
+	// List only the payload entries: MyGo's updater removes entries named by
+	// this file that a newer archive lacks, so the installer-created
+	// Uninstall.exe and the manifest itself must stay out of it.
+	if err := WriteManifest(dir, entries); err != nil {
 		return err
 	}
 
