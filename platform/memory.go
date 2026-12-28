@@ -12,6 +12,30 @@ import (
 // before trimming Go heap and OS working-set pages.
 const DefaultIdleTrimDelay = 2500 * time.Millisecond
 
+const (
+	// DefaultTrayGCPercent is the tighter GC target used by tray-resident lite-* apps.
+	DefaultTrayGCPercent = 40
+	// DefaultTrayMemoryLimit is the default 32 MiB Go runtime soft memory limit for
+	// lightweight tray-resident desktop utilities.
+	DefaultTrayMemoryLimit int64 = 32 << 20
+)
+
+// ConfigureTrayMemory tunes the Go GC target and soft memory limit for
+// tray-resident lite-* desktop shells. Non-positive values fall back to
+// DefaultTrayGCPercent and DefaultTrayMemoryLimit. It returns the previous
+// GC percent and memory limit so callers or tests can restore them.
+func ConfigureTrayMemory(gcPercent int, softLimitBytes int64) (prevGC int, prevLimit int64) {
+	if gcPercent <= 0 {
+		gcPercent = DefaultTrayGCPercent
+	}
+	if softLimitBytes <= 0 {
+		softLimitBytes = DefaultTrayMemoryLimit
+	}
+	prevGC = debug.SetGCPercent(gcPercent)
+	prevLimit = debug.SetMemoryLimit(softLimitBytes)
+	return prevGC, prevLimit
+}
+
 // TrimProcessMemory returns unused Go heap pages and requests OS working-set
 // trimming where supported (Windows).
 func TrimProcessMemory() {

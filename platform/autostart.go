@@ -42,16 +42,27 @@ func FormatAutoStartCommand(exePath string, extraArgs ...string) (string, error)
 // ParseAutoStartSilent reports whether a Windows Run command value includes the
 // given silent-startup flag as a distinct token (case-insensitive).
 func ParseAutoStartSilent(cmd, silentFlag string) bool {
+	return HasSilentFlag(strings.Fields(cmd), silentFlag)
+}
+
+// HasSilentFlag reports whether args contains silentFlag (case-insensitive).
+// When silentFlag is empty, DefaultSilentFlag ("--minimized") is checked.
+func HasSilentFlag(args []string, silentFlag string) bool {
 	silentFlag = strings.TrimSpace(silentFlag)
 	if silentFlag == "" {
 		silentFlag = DefaultSilentFlag
 	}
-	for _, field := range strings.Fields(cmd) {
-		if strings.EqualFold(field, silentFlag) {
+	for _, arg := range args {
+		if strings.EqualFold(strings.TrimSpace(arg), silentFlag) {
 			return true
 		}
 	}
 	return false
+}
+
+// HasMinimizedFlag reports whether args contains DefaultSilentFlag ("--minimized").
+func HasMinimizedFlag(args []string) bool {
+	return HasSilentFlag(args, DefaultSilentFlag)
 }
 
 func cleanWindowsOrHostPath(p string) string {

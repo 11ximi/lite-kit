@@ -1,6 +1,7 @@
 package platform
 
 import (
+	"runtime/debug"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -71,5 +72,35 @@ func TestSupportsSystemMaterialFor(t *testing.T) {
 	}
 	if !SupportsSystemMaterialFor("windows", 22621) || !SupportsSystemMaterialFor("windows", 26100) {
 		t.Fatal("Win11 22H2+ should support system material")
+	}
+}
+
+func TestHasSilentAndMinimizedFlag(t *testing.T) {
+	if !HasMinimizedFlag([]string{"--demo", "--minimized"}) {
+		t.Fatal("expected --minimized to match")
+	}
+	if !HasMinimizedFlag([]string{"  --MINIMIZED  "}) {
+		t.Fatal("expected case-insensitive trimmed match")
+	}
+	if HasMinimizedFlag([]string{"--minimized=true", "--other"}) {
+		t.Fatal("unexpected match for non-exact token")
+	}
+	if !HasSilentFlag([]string{"--tray"}, "--tray") {
+		t.Fatal("expected custom silent flag to match")
+	}
+}
+
+func TestConfigureTrayMemory(t *testing.T) {
+	prevGC, prevLimit := ConfigureTrayMemory(0, 0)
+	defer func() {
+		debug.SetGCPercent(prevGC)
+		debug.SetMemoryLimit(prevLimit)
+	}()
+	nextGC, nextLimit := ConfigureTrayMemory(50, 64<<20)
+	if nextGC != DefaultTrayGCPercent {
+		t.Fatalf("expected GC percent %d, got %d", DefaultTrayGCPercent, nextGC)
+	}
+	if nextLimit != DefaultTrayMemoryLimit {
+		t.Fatalf("expected memory limit %d, got %d", DefaultTrayMemoryLimit, nextLimit)
 	}
 }
