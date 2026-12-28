@@ -39,3 +39,19 @@ jobs:
           GOOS=darwin GOARCH=amd64 go build ./...
           GOOS=linux GOARCH=amd64 go build ./...
           GOOS=linux GOARCH=arm64 go build ./...
+
+  update-integration:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: integration/mygo/go.mod
+          cache-dependency-path: integration/mygo/go.sum
+      - name: Test real MyGo updates in isolated installations
+        working-directory: integration/mygo
+        run: go test -count=1 -timeout 10m ./...
