@@ -91,11 +91,18 @@ func (e *Engine) RepairInstallation(ctx context.Context, exe string) error {
 	if changed {
 		// A failed replacement must retain the old manifest. The default
 		// atomicfile Windows fallback removes the target, so use rename alone.
-		return atomicfile.WriteFileWith(manifestPath, []byte(kept.String()), atomicfile.Options{
+		if err := atomicfile.WriteFileWith(manifestPath, []byte(kept.String()), atomicfile.Options{
 			FilePerm: info.Mode().Perm(),
 			Rename:   os.Rename,
-		})
+		}); err != nil {
+			return err
+		}
 	}
+	// Best-effort shell icon cache refresh: materializes a content-hashed .ico
+	// when the installed executable's icon changed across an auto-update and
+	// updates existing shortcuts / DisplayIcon so Explorer picks up the new icon
+	// without restarting Explorer. Never fails an otherwise healthy update.
+	_, _ = e.RefreshIconCache(ctx, dir)
 	return nil
 }
 

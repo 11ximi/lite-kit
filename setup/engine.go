@@ -403,10 +403,15 @@ func (e *Engine) Install(ctx context.Context, opts Options, progress func(Progre
 		return err
 	}
 
+	iconPath := e.iconPath(dir)
+	if cached, _, err := e.syncHashedIcon(dir); err == nil && cached != "" {
+		iconPath = cached
+	}
+
 	info := RegistryInfo{
 		Dir:     dir,
 		Exe:     dstExe,
-		Icon:    e.iconPath(dir),
+		Icon:    iconPath,
 		Version: e.Cfg.Version,
 		SizeKB:  uint64(treeSize(dir) / 1024),
 	}
@@ -419,29 +424,40 @@ func (e *Engine) Install(ctx context.Context, opts Options, progress func(Progre
 			return err
 		}
 	}
+	notifyPaths := []string{dstExe, iconPath}
 	if opts.Desktop {
-		if err := e.createShortcut(ShortcutDesktop, dir); err != nil {
+		lnk, err := e.createShortcutWithIcon(ShortcutDesktop, dir, iconPath)
+		if err != nil {
 			return err
 		}
+		notifyPaths = append(notifyPaths, lnk)
 	}
 	if opts.StartMenu {
-		if err := e.createShortcut(ShortcutStartMenu, dir); err != nil {
+		lnk, err := e.createShortcutWithIcon(ShortcutStartMenu, dir, iconPath)
+		if err != nil {
 			return err
 		}
+		notifyPaths = append(notifyPaths, lnk)
+	}
+	if shell, ok := e.Sys.(IconCacheSystem); ok {
+		shell.NotifyIconChange(notifyPaths...)
 	}
 	report("done", total, total)
 	return nil
 }
 
-func (e *Engine) createShortcut(kind ShortcutKind, dir string) error {
+func (e *Engine) createShortcutWithIcon(kind ShortcutKind, dir, iconPath string) (string, error) {
 	lnk, err := e.Sys.ShortcutPath(kind)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if err := os.MkdirAll(filepath.Dir(lnk), 0o755); err != nil {
-		return err
+		return "", err
 	}
-	return e.Sys.CreateShortcut(lnk, filepath.Join(dir, e.Cfg.AppExeName), dir, e.iconPath(dir), e.Cfg.DisplayName)
+	if err := e.Sys.CreateShortcut(lnk, filepath.Join(dir, e.Cfg.AppExeName), dir, iconPath, e.Cfg.DisplayName); err != nil {
+		return "", err
+	}
+	return lnk, nil
 }
 
 // Uninstall removes managed files, legacy files, shortcuts, registry entries,
@@ -462,6 +478,7 @@ func (e *Engine) Uninstall(ctx context.Context, opts Options, progress func(Prog
 	}
 	manifest, _ := ReadManifest(dir)
 	known := []string{ManifestName, "README.md", e.Cfg.AppExeName, e.Cfg.UninstallExeName}
+	known = append(known, listCachedIconFiles(dir)...)
 	known = append(known, e.Cfg.DefaultManifest...)
 	known = append(known, e.Cfg.LegacyExeNames...)
 	known = append(known, e.Cfg.LegacyFiles...)
