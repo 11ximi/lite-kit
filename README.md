@@ -14,7 +14,7 @@ For the full 3-layer family governance charter (`lite-kit` vs. `lite-ui` vs. `li
 | `platform` | Process memory working-set trimming (`TrimProcessMemory`, `IdleTrimmer`, `ConfigureTrayMemory`), Windows build/material detection, current-user Run autostart helpers, and `--minimized` flag detection |
 | `theme` | Canonical Arc Light/Dark base palettes, contrast math, accent normalization/presets, and UI/mono font stack validation |
 | `i18n` | English-source-key translation catalog (`T`, `TC`, `Tf`, `N`, `Resolve`, relative dates) plus `i18n/i18ncheck` AST test verifier |
-| `setup` | Pure-Go Windows installer/uninstaller engine (Win32 process check, atomic copy, `Uninstall.exe` copy, COM shortcuts, registry, same-volume fast uninstall + worker fallback) |
+| `setup` | Pure-Go Windows installer/uninstaller engine (Win32 process check, atomic copy, `Uninstall.exe` copy, COM shortcuts, registry, content-hashed Windows Shell icon cache refresh, same-volume fast uninstall + worker fallback) |
 | `updater` | Generation-isolated auto-update state machine with periodic checks, throttled progress, rollback tracking, and busy-deferral hooks |
 | `packaging` | Pure-Go release metadata/changelog validation, thin NSIS self-extractor generation, portable ZIP packaging, and SHA256SUMS |
 | `cmd/litekit-ci` | CLI wrapping `packaging` for local checks and GitHub Actions |

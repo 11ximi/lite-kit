@@ -189,6 +189,21 @@ func (s windowsSystem) InstallRegistry(info RegistryInfo) error {
 	return nil
 }
 
+func (s windowsSystem) UpdateRegistryIcon(iconPath string) error {
+	if strings.TrimSpace(iconPath) == "" {
+		return nil
+	}
+	k, err := registry.OpenKey(registry.CURRENT_USER, s.cfg.UninstallKey(), registry.SET_VALUE)
+	if err != nil {
+		if errors.Is(err, registry.ErrNotExist) {
+			return nil
+		}
+		return err
+	}
+	defer k.Close()
+	return k.SetStringValue("DisplayIcon", iconPath)
+}
+
 func (s windowsSystem) RemoveRegistry() error {
 	keys := []string{s.cfg.UninstallKey()}
 	keys = append(keys, s.cfg.LegacyUninstallKeys()...)
@@ -217,9 +232,42 @@ func (s windowsSystem) SetAutoStart(exe string, enabled, silent bool) error {
 }
 
 var (
-	ole32            = windows.NewLazySystemDLL("ole32.dll")
-	procCoCreateInst = ole32.NewProc("CoCreateInstance")
+	ole32              = windows.NewLazySystemDLL("ole32.dll")
+	procCoCreateInst   = ole32.NewProc("CoCreateInstance")
+	shell32            = windows.NewLazySystemDLL("shell32.dll")
+	procSHChangeNotify = shell32.NewProc("SHChangeNotify")
 )
+
+const (
+	shcneUpdateItem   = 0x00002000
+	shcneAssocChanged = 0x08000000
+	shcnfIDList       = 0x0000
+	shcnfPathW        = 0x0005
+	shcnfFlushNoWait  = 0x2000
+)
+
+func (s windowsSystem) NotifyIconChange(paths ...string) {
+	for _, p := range paths {
+		p = strings.TrimSpace(p)
+		if p == "" {
+			continue
+		}
+		if ptr, err := windows.UTF16PtrFromString(p); err == nil {
+			_, _, _ = procSHChangeNotify.Call(
+				shcneUpdateItem,
+				shcnfPathW|shcnfFlushNoWait,
+				uintptr(unsafe.Pointer(ptr)),
+				0,
+			)
+		}
+	}
+	_, _, _ = procSHChangeNotify.Call(
+		shcneAssocChanged,
+		shcnfIDList|shcnfFlushNoWait,
+		0,
+		0,
+	)
+}
 
 var (
 	clsidShellLink = windows.GUID{Data1: 0x00021401, Data2: 0x0000, Data3: 0x0000, Data4: [8]byte{0xC0, 0, 0, 0, 0, 0, 0, 0x46}}
